@@ -64,5 +64,12 @@ ok('90mm@300dpi = 1063px', Math.round(90 / 25.4 * 300) === 1063);
 const s = Math.min(1063 / 800, 800 / 600);
 ok('contain-fit preserves aspect', Math.abs(800 * s / (600 * s) - 4 / 3) < 1e-9);
 
+// 6. UI regressions: fit margin, caption contrast, load summary
+ok('structure fit leaves margin (zoom out after zoomTo)', /function fitWithMargin\(viewer\)\{viewer\.zoomTo\(\);viewer\.zoom\(0\.8\)/.test(html));
+ok('fit applied on load, preset and layout/resize', (html.match(/fitWithMargin\(/g) || []).length >= 4);
+ok('caption input is dark on white', /\.caption\{[^}]*background:#fff;color:#111/.test(html));
+ok('export caption sets dark fill before text', /ctx\.fillStyle='#111';ctx\.font='22px sans-serif';ctx\.fillText\(p\.caption/.test(html));
+ok('loads aggregate into one summary', html.includes('loadSummary') && html.includes("' · Failed: '") && !html.includes("statusEl.textContent='Loaded '+name"));
+
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

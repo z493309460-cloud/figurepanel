@@ -16,7 +16,8 @@ main{padding:16px}
 .panel .bar{display:flex;gap:6px;padding:8px;background:#f1f5f9;flex-wrap:wrap;align-items:center}
 .panel .bar input{flex:1;min-width:90px;background:#fff;color:#111}
 .label{position:absolute;top:8px;left:10px;font-weight:800;font-size:22px;z-index:5;color:#111}
-.caption{padding:6px 10px;font-size:13px;background:#fff}
+.caption{padding:6px 10px;font-size:13px;background:#fff;color:#111}
+.caption::placeholder{color:#64748b}
 #status{color:#fbbf24;font-size:13px}
 </style></head><body>
 <header>
@@ -37,8 +38,28 @@ main{padding:16px}
 <script>
 const grid=document.getElementById('grid'),statusEl=document.getElementById('status');
 let panels=[];
+// Aggregate load summary: parallel loads (demo, initial panels) report one
+// running/final tally instead of each load overwriting the status line, so
+// failures are never hidden behind a later success.
+let loadPending=0,loadTotal=0,loadOk=[],loadFail=[];
+function loadSummary(final){
+  const done=loadOk.length+loadFail.length;
+  let s=(final?'Loaded ':'Loading ')+loadOk.length+'/'+loadTotal;
+  if(loadOk.length)s+=': '+loadOk.join(', ');
+  if(loadFail.length)s+=' · Failed: '+loadFail.join(', ');
+  if(!final)s+=' … ('+done+'/'+loadTotal+' done)';
+  statusEl.textContent=s;
+}
+function startLoad(){if(loadPending===0){loadTotal=0;loadOk=[];loadFail=[]}loadPending++;loadTotal++;loadSummary(false)}
+function endLoad(name,err){
+  loadPending--;
+  if(err)loadFail.push(name+' ('+err.message+')');else loadOk.push(name);
+  loadSummary(loadPending===0);
+}
 function setLayout(){const c=+document.getElementById('layout').value;grid.style.gridTemplateColumns=`repeat(${c},1fr)`}
-document.getElementById('layout').onchange=setLayout;
+function refitAll(){requestAnimationFrame(()=>panels.forEach(p=>{if(p.pdb){p.viewer.resize();fitWithMargin(p.viewer)}}))}
+document.getElementById('layout').onchange=()=>{setLayout();refitAll()};
+let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(refitAll,200)});
 function styleFor(v,preset){
   v.setStyle({},{});
   if(preset==='spectrum')v.setStyle({},{cartoon:{color:'spectrum'}});
@@ -46,20 +67,25 @@ function styleFor(v,preset){
   if(preset==='stick')v.setStyle({},{stick:{radius:.18}});
   if(preset==='surface'){v.setStyle({},{cartoon:{color:'spectrum'}});v.addSurface($3Dmol.SurfaceType.VDW,{opacity:.75,colorscheme:'whiteCarbon'});}
 }
+// zoomTo() fits the structure tight against the panel edges (and surface /
+// stick radii can clip); zoom out to 80% so every panel keeps a margin.
+function fitWithMargin(viewer){viewer.zoomTo();viewer.zoom(0.8);viewer.render()}
 function showStructure(p,txt,fmt,name){
   p.viewer.clear();p.viewer.addModel(txt,fmt);
   styleFor(p.viewer,document.getElementById('preset').value);
-  p.viewer.setBackgroundColor('white');p.viewer.zoomTo();p.viewer.render();
+  p.viewer.setBackgroundColor('white');fitWithMargin(p.viewer);
   p.pdb=name;p.content=txt;p.format=fmt;p.caption.value=name;
-  statusEl.textContent='Loaded '+name;
 }
 async function loadPanel(p,pdb){
   pdb=(pdb||'').trim().toUpperCase();
-  if(!/^[A-Z0-9]{4}$/.test(pdb))throw new Error('Enter a 4-character PDB ID');
-  statusEl.textContent='Loading '+pdb+'…';
-  const r=await fetch('https://files.rcsb.org/download/'+pdb+'.pdb');
-  if(!r.ok)throw new Error(pdb+' not found on RCSB');
-  showStructure(p,await r.text(),'pdb',pdb);
+  startLoad();
+  try{
+    if(!/^[A-Z0-9]{4}$/.test(pdb))throw new Error('Enter a 4-character PDB ID');
+    const r=await fetch('https://files.rcsb.org/download/'+pdb+'.pdb');
+    if(!r.ok)throw new Error(pdb+' not found on RCSB');
+    showStructure(p,await r.text(),'pdb',pdb);
+    endLoad(pdb);
+  }catch(e){endLoad(pdb||'?',e)}
 }
 function addPanel(pdb){
   const i=panels.length,letter=String.fromCharCode(65+i);
@@ -72,18 +98,19 @@ function addPanel(pdb){
   const p={el,viewer,pdb:'',caption:el.querySelector('.caption')};
   panels.push(p);setLayout();
   const input=el.querySelector('.bar input');
-  el.querySelectorAll('.bar button')[0].onclick=()=>loadPanel(p,input.value.trim()).catch(e=>statusEl.textContent=e.message);
+  el.querySelectorAll('.bar button')[0].onclick=()=>loadPanel(p,input.value.trim());
   el.querySelectorAll('.bar button')[1].onclick=()=>{el.remove();panels=panels.filter(x=>x!==p);relabel()};
   el.querySelector('input[type=file]').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     const fmt=/\.(cif|mmcif)$/i.test(f.name)?'cif':'pdb';
-    try{showStructure(p,await f.text(),fmt,f.name.replace(/\.[^.]+$/,''))}catch(err){statusEl.textContent=err.message}};
-  if(pdb)loadPanel(p,pdb).catch(e=>statusEl.textContent=e.message);
+    const name=f.name.replace(/\.[^.]+$/,'');startLoad();
+    try{showStructure(p,await f.text(),fmt,name);endLoad(name)}catch(err){endLoad(name,err)}};
+  if(pdb)loadPanel(p,pdb);
   return p;
 }
 function relabel(){panels.forEach((p,i)=>p.el.querySelector('.label').textContent=String.fromCharCode(65+i))}
 document.getElementById('add').onclick=()=>addPanel('');
 document.getElementById('demo').onclick=async()=>{grid.innerHTML='';panels=[];for(const id of['1CRN','1UBQ','4HHB','6LU7'])addPanel(id)};
-document.getElementById('preset').onchange=()=>panels.forEach(p=>{if(p.pdb){styleFor(p.viewer,document.getElementById('preset').value);p.viewer.render()}});
+document.getElementById('preset').onchange=()=>panels.forEach(p=>{if(p.pdb){styleFor(p.viewer,document.getElementById('preset').value);fitWithMargin(p.viewer)}});
 document.getElementById('labels').onchange=e=>document.querySelectorAll('.label').forEach(l=>l.style.display=e.target.checked?'':'none');
 document.getElementById('export').onclick=async()=>{
   const cols=+document.getElementById('layout').value,W=+document.getElementById('size').value;
@@ -97,7 +124,7 @@ document.getElementById('export').onclick=async()=>{
     const boxH=ch-28,s=Math.min(cw/img.width,boxH/img.height),dw=img.width*s,dh=img.height*s;
     ctx.drawImage(img,x+(cw-dw)/2,y+(boxH-dh)/2,dw,dh);
     if(document.getElementById('labels').checked){ctx.fillStyle='#111';ctx.font='bold 36px sans-serif';ctx.fillText(String.fromCharCode(65+i),x+14,y+42)}
-    ctx.font='22px sans-serif';ctx.fillText(p.caption.value||p.pdb,x+14,y+ch-8);
+    ctx.fillStyle='#111';ctx.font='22px sans-serif';ctx.fillText(p.caption.value||p.pdb,x+14,y+ch-8);
   }
   const a=document.createElement('a');a.download='figurepanel.png';a.href=c.toDataURL('image/png');a.click();
   statusEl.textContent='Exported '+W+'px PNG';
