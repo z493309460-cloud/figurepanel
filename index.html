@@ -19,6 +19,7 @@ main{padding:16px}
 .caption{padding:6px 10px;font-size:13px;background:#fff;color:#111}
 .caption::placeholder{color:#64748b}
 #status{color:#fbbf24;font-size:13px}
+@media(max-width:640px){.panel .view{height:240px}main{padding:10px}#grid{gap:8px}}
 </style></head><body>
 <header>
 <div><h1>FigurePanel</h1><div class="sub">Multi-structure panels · A/B/C/D labels · journal-size export · workplace-efficiency</div></div>
@@ -51,29 +52,44 @@ function loadSummary(final){
   statusEl.textContent=s;
 }
 function startLoad(){if(loadPending===0){loadTotal=0;loadOk=[];loadFail=[]}loadPending++;loadTotal++;loadSummary(false)}
-function endLoad(name,err){
+function endLoad(name,err,kept){
   loadPending--;
-  if(err)loadFail.push(name+' ('+err.message+')');else loadOk.push(name);
+  if(err)loadFail.push(name+' ('+err.message+(kept?'; previous structure '+kept+' kept':'')+')');else loadOk.push(name);
   loadSummary(loadPending===0);
 }
 function setLayout(){const c=+document.getElementById('layout').value;grid.style.gridTemplateColumns=`repeat(${c},1fr)`}
-function refitAll(){requestAnimationFrame(()=>panels.forEach(p=>{if(p.pdb){p.viewer.resize();fitWithMargin(p.viewer)}}))}
+function refitAll(){requestAnimationFrame(()=>panels.forEach(p=>{if(p.pdb){p.viewer.resize();fitWithMargin(p.viewer,p.el)}}))}
 document.getElementById('layout').onchange=()=>{setLayout();refitAll()};
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(refitAll,200)});
 function styleFor(v,preset){
+  // Surfaces are separate scene objects: setStyle alone does not remove a
+  // surface added by the previous preset, so clear them on every switch.
+  if(v.removeAllSurfaces)v.removeAllSurfaces();
   v.setStyle({},{});
   if(preset==='spectrum')v.setStyle({},{cartoon:{color:'spectrum'}});
   if(preset==='chain')v.setStyle({},{cartoon:{colorscheme:'chain'}});
   if(preset==='stick')v.setStyle({},{stick:{radius:.18}});
   if(preset==='surface'){v.setStyle({},{cartoon:{color:'spectrum'}});v.addSurface($3Dmol.SurfaceType.VDW,{opacity:.75,colorscheme:'whiteCarbon'});}
+  v.render();
 }
 // zoomTo() fits the structure tight against the panel edges (and surface /
-// stick radii can clip); zoom out to 80% so every panel keeps a margin.
-function fitWithMargin(viewer){viewer.zoomTo();viewer.zoom(0.8);viewer.render()}
+// stick radii can clip); zoom out so every panel keeps a margin. Narrow
+// (tall) panels clip horizontally first, so zoom out further as the panel
+// aspect ratio drops below square.
+function fitWithMargin(viewer,el){
+  viewer.zoomTo();
+  const view=el?el.querySelector('.view'):null;
+  const aspect=view&&view.clientHeight?view.clientWidth/view.clientHeight:1;
+  viewer.zoom(0.8*Math.min(1,aspect));
+  viewer.render();
+}
 function showStructure(p,txt,fmt,name){
+  // Validate before clearing so a bad file leaves the old structure intact.
+  const hasAtoms=fmt==='cif'?/_atom_site/.test(txt):/^(ATOM|HETATM)/m.test(txt);
+  if(!hasAtoms)throw new Error('no atoms found in file');
   p.viewer.clear();p.viewer.addModel(txt,fmt);
   styleFor(p.viewer,document.getElementById('preset').value);
-  p.viewer.setBackgroundColor('white');fitWithMargin(p.viewer);
+  p.viewer.setBackgroundColor('white');fitWithMargin(p.viewer,p.el);
   p.pdb=name;p.content=txt;p.format=fmt;p.caption.value=name;
 }
 async function loadPanel(p,pdb){
@@ -85,7 +101,7 @@ async function loadPanel(p,pdb){
     if(!r.ok)throw new Error(pdb+' not found on RCSB');
     showStructure(p,await r.text(),'pdb',pdb);
     endLoad(pdb);
-  }catch(e){endLoad(pdb||'?',e)}
+  }catch(e){endLoad(pdb||'?',e,p.pdb)}
 }
 function addPanel(pdb){
   const i=panels.length,letter=String.fromCharCode(65+i);
@@ -103,16 +119,18 @@ function addPanel(pdb){
   el.querySelector('input[type=file]').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     const fmt=/\.(cif|mmcif)$/i.test(f.name)?'cif':'pdb';
     const name=f.name.replace(/\.[^.]+$/,'');startLoad();
-    try{showStructure(p,await f.text(),fmt,name);endLoad(name)}catch(err){endLoad(name,err)}};
+    try{showStructure(p,await f.text(),fmt,name);endLoad(name)}catch(err){endLoad(name,err,p.pdb)}};
   if(pdb)loadPanel(p,pdb);
   return p;
 }
 function relabel(){panels.forEach((p,i)=>p.el.querySelector('.label').textContent=String.fromCharCode(65+i))}
 document.getElementById('add').onclick=()=>addPanel('');
 document.getElementById('demo').onclick=async()=>{grid.innerHTML='';panels=[];for(const id of['1CRN','1UBQ','4HHB','6LU7'])addPanel(id)};
-document.getElementById('preset').onchange=()=>panels.forEach(p=>{if(p.pdb){styleFor(p.viewer,document.getElementById('preset').value);fitWithMargin(p.viewer)}});
+document.getElementById('preset').onchange=()=>panels.forEach(p=>{if(p.pdb){styleFor(p.viewer,document.getElementById('preset').value);fitWithMargin(p.viewer,p.el)}});
 document.getElementById('labels').onchange=e=>document.querySelectorAll('.label').forEach(l=>l.style.display=e.target.checked?'':'none');
 document.getElementById('export').onclick=async()=>{
+  const empty=panels.map((p,i)=>p.content?'':String.fromCharCode(65+i)).filter(Boolean);
+  if(!panels.length||empty.length){statusEl.textContent='Warning: panel'+(empty.length>1?'s':'')+' '+empty.join(', ')+' '+(empty.length>1?'are':'is')+' empty — load a structure or delete the panel before exporting';return}
   const cols=+document.getElementById('layout').value,W=+document.getElementById('size').value;
   const rows=Math.ceil(panels.length/cols),cw=W/cols,ch=cw*0.85;
   const c=document.createElement('canvas');c.width=W;c.height=rows*ch;
@@ -134,7 +152,8 @@ document.getElementById('export').onclick=async()=>{
 // adds the PyMOL API token server-side; this page never sees it.
 document.getElementById('raytrace').onclick=async()=>{
   const ready=panels.filter(p=>p.content);
-  if(!ready.length){statusEl.textContent='Load a structure first';return}
+  const empty=panels.map((p,i)=>p.content?'':String.fromCharCode(65+i)).filter(Boolean);
+  if(!ready.length||empty.length){statusEl.textContent='Warning: panel'+(empty.length>1?'s':'')+' '+empty.join(', ')+' '+(empty.length>1?'are':'is')+' empty — load a structure or delete the panel first';return}
   statusEl.textContent='Submitting '+ready.length+' panels to render queue…';
   try{
     const r=await fetch('/api/render-batch',{method:'POST',headers:{'Content-Type':'application/json'},

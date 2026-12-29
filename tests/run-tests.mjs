@@ -65,8 +65,13 @@ const s = Math.min(1063 / 800, 800 / 600);
 ok('contain-fit preserves aspect', Math.abs(800 * s / (600 * s) - 4 / 3) < 1e-9);
 
 // 6. UI regressions: fit margin, caption contrast, load summary
-ok('structure fit leaves margin (zoom out after zoomTo)', /function fitWithMargin\(viewer\)\{viewer\.zoomTo\(\);viewer\.zoom\(0\.8\)/.test(html));
+ok('structure fit leaves margin (zoom out after zoomTo)', /function fitWithMargin\(viewer,el\)\{[\s\S]*?viewer\.zoomTo\(\);[\s\S]*?viewer\.zoom\(0\.8\*Math\.min\(1,aspect\)\)/.test(html));
 ok('fit applied on load, preset and layout/resize', (html.match(/fitWithMargin\(/g) || []).length >= 4);
+ok('narrow panels get extra margin and shorter view', html.includes('@media(max-width:640px){.panel .view{height:240px}') && html.includes('view.clientWidth/view.clientHeight'));
+ok('style switch removes previous surface', /function styleFor\(v,preset\)\{[\s\S]*?removeAllSurfaces\(\)/.test(html));
+ok('export warns and stops on empty panels', html.includes("Warning: panel") && html.includes('empty — load a structure or delete the panel before exporting'));
+ok('failed load says previous structure kept', html.includes("'; previous structure '+kept+' kept'") && html.includes('endLoad(pdb||\'?\',e,p.pdb)'));
+ok('invalid upload validated before clearing old structure', html.indexOf('no atoms found in file') < html.indexOf('p.viewer.clear()'));
 ok('caption input is dark on white', /\.caption\{[^}]*background:#fff;color:#111/.test(html));
 ok('export caption sets dark fill before text', /ctx\.fillStyle='#111';ctx\.font='22px sans-serif';ctx\.fillText\(p\.caption/.test(html));
 ok('loads aggregate into one summary', html.includes('loadSummary') && html.includes("' · Failed: '") && !html.includes("statusEl.textContent='Loaded '+name"));
