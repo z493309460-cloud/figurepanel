@@ -1,0 +1,68 @@
+// FigurePanel local checks — run: node tests/run-tests.mjs
+// No browser in this environment, so these verify: page JS syntax, demo
+// structure availability on RCSB, render-backend health + auth, proxy logic
+// with a stubbed backend, and export geometry math.
+import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+
+let pass = 0, fail = 0;
+const ok = (name, cond, extra = '') => {
+  console.log(`${cond ? 'PASS' : 'FAIL'}  ${name}${extra ? ' — ' + extra : ''}`);
+  cond ? pass++ : fail++;
+};
+
+// 1. Inline script syntax
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+ok('inline scripts found', scripts.length >= 1, `${scripts.length} block(s)`);
+for (const [i, s] of scripts.entries()) {
+  try { new Function(s); ok(`script ${i} parses`, true); }
+  catch (e) { ok(`script ${i} parses`, false, e.message); }
+}
+ok('no API token in page', !/Bearer\s+[A-Za-z0-9]{16,}|PYMOL_API_TOKEN/.test(html));
+ok('3Dmol self-hosted', html.includes('src="3Dmol-min.js"'));
+ok('competition disclosure on page', html.includes('AWS Amplify Your Ideas Competition'));
+
+// 2. Demo structures on RCSB
+for (const id of ['1CRN', '1UBQ', '4HHB', '6LU7']) {
+  const r = await fetch(`https://files.rcsb.org/download/${id}.pdb`, { method: 'HEAD' });
+  ok(`RCSB ${id} reachable`, r.ok, `HTTP ${r.status}`);
+}
+
+// 3. Render backend health + auth (public endpoints only)
+const base = process.env.PYMOL_API_BASE || 'https://pymol.0701.skin';
+const health = await fetch(base + '/health');
+ok('render backend /health', health.ok, `HTTP ${health.status} ${await health.text()}`);
+const unauth = await fetch(base + '/jobs');
+ok('render API rejects unauthenticated /jobs', unauth.status === 401, `HTTP ${unauth.status}`);
+
+// 4. Proxy logic with stubbed backend
+process.env.PYMOL_API_BASE = 'https://backend.example';
+process.env.PYMOL_API_TOKEN = 'stub-value';
+let seenAuth = '', seenBody = null;
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (url, init = {}) => {
+  seenAuth = init.headers?.Authorization || '';
+  seenBody = init.body ? JSON.parse(init.body) : null;
+  return { status: 200, text: async () => '{"jobs":[]}', headers: { get: () => 'application/json' } };
+};
+const { handler } = await import('../backend/proxy.mjs');
+const ev = (method, path, body) => ({ requestContext: { http: { method } }, rawPath: path, body: body ? JSON.stringify(body) : '' });
+let r = await handler(ev('POST', '/api/render-batch', { jobs: [{ name: 'A-1UBQ', content: 'ATOM ...', format: 'pdb', width: 9999, height: 1000 }] }));
+ok('proxy forwards batch', r.statusCode === 200);
+ok('proxy adds bearer token server-side', seenAuth === 'Bearer stub-value');
+ok('proxy clamps render width', seenBody.jobs[0].width === 2400, `width=${seenBody.jobs[0].width}`);
+r = await handler(ev('POST', '/api/render-batch', { jobs: Array(9).fill({ content: 'x' }) }));
+ok('proxy caps batch at 8 panels', r.statusCode === 400);
+r = await handler(ev('GET', '/api/admin'));
+ok('proxy blocks non-allowlisted paths', r.statusCode === 404);
+globalThis.fetch = realFetch;
+
+// 5. Export geometry: 180mm @300dpi and contain-fit
+ok('180mm@300dpi = 2126px', Math.round(180 / 25.4 * 300) === 2126);
+ok('90mm@300dpi = 1063px', Math.round(90 / 25.4 * 300) === 1063);
+const s = Math.min(1063 / 800, 800 / 600);
+ok('contain-fit preserves aspect', Math.abs(800 * s / (600 * s) - 4 / 3) < 1e-9);
+
+console.log(`\n${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);

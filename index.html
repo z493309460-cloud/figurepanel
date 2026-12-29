@@ -1,5 +1,121 @@
-<!doctype html>
-<html lang="zh-CN">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>figurepanel</title></head>
-<body><main><h1>figurepanel</h1><p>Deployed with AWS Amplify.</p></main></body>
-</html>
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FigurePanel — Publication-ready multi-panel protein figures</title>
+<script src="3Dmol-min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:#0f172a;color:#e2e8f0}
+header{padding:16px 20px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:#1e293b}
+h1{font-size:20px;margin:0} .sub{color:#94a3b8;font-size:13px}
+button,select,input{background:#334155;color:#fff;border:1px solid #475569;border-radius:8px;padding:8px 12px}
+button.primary{background:#f97316;border-color:#f97316;font-weight:600}
+main{padding:16px}
+#grid{display:grid;gap:12px}
+.panel{background:#fff;border-radius:10px;overflow:hidden;position:relative;color:#111}
+.panel .view{height:320px;position:relative}
+.panel .bar{display:flex;gap:6px;padding:8px;background:#f1f5f9;flex-wrap:wrap;align-items:center}
+.panel .bar input{flex:1;min-width:90px;background:#fff;color:#111}
+.label{position:absolute;top:8px;left:10px;font-weight:800;font-size:22px;z-index:5;color:#111}
+.caption{padding:6px 10px;font-size:13px;background:#fff}
+#status{color:#fbbf24;font-size:13px}
+</style></head><body>
+<header>
+<div><h1>FigurePanel</h1><div class="sub">Multi-structure panels · A/B/C/D labels · journal-size export · workplace-efficiency</div></div>
+<select id="layout"><option value="2">2 × 2</option><option value="3">3 columns</option><option value="1">1 column</option><option value="4">4 columns</option></select>
+<select id="preset"><option value="spectrum">Rainbow cartoon</option><option value="chain">Chain colors</option><option value="surface">Surface</option><option value="stick">Stick</option></select>
+<label><input type="checkbox" id="labels" checked> Labels</label>
+<button id="demo">Load demo (1CRN · 1UBQ · 4HHB · 6LU7)</button>
+<button id="add">+ Panel</button>
+<select id="size"><option value="2126">Double column 180mm · 300dpi (2126px)</option><option value="2400">2400px wide · 600dpi class</option><option value="1063">Single column 90mm · 300dpi (1063px)</option><option value="1800">1800px</option><option value="1200">1200px</option></select>
+<button class="primary" id="export">Export PNG</button>
+<button id="raytrace" title="Requires the token-holding proxy in backend/">Ray-traced panels (backend)</button>
+<span id="status"></span>
+</header>
+<main><div id="grid"></div>
+<p class="sub">Browser preview via self-hosted 3Dmol.js; structures from RCSB PDB or your own PDB/mmCIF upload (parsed locally, never uploaded for preview). Ray-traced export goes through a token-holding proxy (backend/) to the PyMOL batch render queue — the API token never ships in this page. Built for the AWS Amplify Your Ideas Competition · #workplace-efficiency</p>
+</main>
+<script>
+const grid=document.getElementById('grid'),statusEl=document.getElementById('status');
+let panels=[];
+function setLayout(){const c=+document.getElementById('layout').value;grid.style.gridTemplateColumns=`repeat(${c},1fr)`}
+document.getElementById('layout').onchange=setLayout;
+function styleFor(v,preset){
+  v.setStyle({},{});
+  if(preset==='spectrum')v.setStyle({},{cartoon:{color:'spectrum'}});
+  if(preset==='chain')v.setStyle({},{cartoon:{colorscheme:'chain'}});
+  if(preset==='stick')v.setStyle({},{stick:{radius:.18}});
+  if(preset==='surface'){v.setStyle({},{cartoon:{color:'spectrum'}});v.addSurface($3Dmol.SurfaceType.VDW,{opacity:.75,colorscheme:'whiteCarbon'});}
+}
+function showStructure(p,txt,fmt,name){
+  p.viewer.clear();p.viewer.addModel(txt,fmt);
+  styleFor(p.viewer,document.getElementById('preset').value);
+  p.viewer.setBackgroundColor('white');p.viewer.zoomTo();p.viewer.render();
+  p.pdb=name;p.content=txt;p.format=fmt;p.caption.value=name;
+  statusEl.textContent='Loaded '+name;
+}
+async function loadPanel(p,pdb){
+  pdb=(pdb||'').trim().toUpperCase();
+  if(!/^[A-Z0-9]{4}$/.test(pdb))throw new Error('Enter a 4-character PDB ID');
+  statusEl.textContent='Loading '+pdb+'…';
+  const r=await fetch('https://files.rcsb.org/download/'+pdb+'.pdb');
+  if(!r.ok)throw new Error(pdb+' not found on RCSB');
+  showStructure(p,await r.text(),'pdb',pdb);
+}
+function addPanel(pdb){
+  const i=panels.length,letter=String.fromCharCode(65+i);
+  const el=document.createElement('div');el.className='panel';
+  el.innerHTML=`<div class="label" style="display:${document.getElementById('labels').checked?'':'none'}">${letter}</div><div class="view"></div>
+  <div class="bar"><input placeholder="PDB ID e.g. 1UBQ" value="${pdb||''}"><button>Load</button><label class="sub">Upload<input type="file" accept=".pdb,.cif,.mmcif" hidden></label><button>✕</button></div>
+  <input class="caption" placeholder="Caption" style="width:100%;border:0">`;
+  grid.appendChild(el);
+  const viewer=$3Dmol.createViewer(el.querySelector('.view'),{backgroundColor:'white'});
+  const p={el,viewer,pdb:'',caption:el.querySelector('.caption')};
+  panels.push(p);setLayout();
+  const input=el.querySelector('.bar input');
+  el.querySelectorAll('.bar button')[0].onclick=()=>loadPanel(p,input.value.trim()).catch(e=>statusEl.textContent=e.message);
+  el.querySelectorAll('.bar button')[1].onclick=()=>{el.remove();panels=panels.filter(x=>x!==p);relabel()};
+  el.querySelector('input[type=file]').onchange=async e=>{const f=e.target.files[0];if(!f)return;
+    const fmt=/\.(cif|mmcif)$/i.test(f.name)?'cif':'pdb';
+    try{showStructure(p,await f.text(),fmt,f.name.replace(/\.[^.]+$/,''))}catch(err){statusEl.textContent=err.message}};
+  if(pdb)loadPanel(p,pdb).catch(e=>statusEl.textContent=e.message);
+  return p;
+}
+function relabel(){panels.forEach((p,i)=>p.el.querySelector('.label').textContent=String.fromCharCode(65+i))}
+document.getElementById('add').onclick=()=>addPanel('');
+document.getElementById('demo').onclick=async()=>{grid.innerHTML='';panels=[];for(const id of['1CRN','1UBQ','4HHB','6LU7'])addPanel(id)};
+document.getElementById('preset').onchange=()=>panels.forEach(p=>{if(p.pdb){styleFor(p.viewer,document.getElementById('preset').value);p.viewer.render()}});
+document.getElementById('labels').onchange=e=>document.querySelectorAll('.label').forEach(l=>l.style.display=e.target.checked?'':'none');
+document.getElementById('export').onclick=async()=>{
+  const cols=+document.getElementById('layout').value,W=+document.getElementById('size').value;
+  const rows=Math.ceil(panels.length/cols),cw=W/cols,ch=cw*0.85;
+  const c=document.createElement('canvas');c.width=W;c.height=rows*ch;
+  const ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+  for(let i=0;i<Math.min(panels.length,cols*rows);i++){
+    const p=panels[i],x=(i%cols)*cw,y=Math.floor(i/cols)*ch;
+    const uri=p.viewer.pngURI();const img=new Image();
+    await new Promise((r,j)=>{img.onload=r;img.onerror=j;img.src=uri});
+    const boxH=ch-28,s=Math.min(cw/img.width,boxH/img.height),dw=img.width*s,dh=img.height*s;
+    ctx.drawImage(img,x+(cw-dw)/2,y+(boxH-dh)/2,dw,dh);
+    if(document.getElementById('labels').checked){ctx.fillStyle='#111';ctx.font='bold 36px sans-serif';ctx.fillText(String.fromCharCode(65+i),x+14,y+42)}
+    ctx.font='22px sans-serif';ctx.fillText(p.caption.value||p.pdb,x+14,y+ch-8);
+  }
+  const a=document.createElement('a');a.download='figurepanel.png';a.href=c.toDataURL('image/png');a.click();
+  statusEl.textContent='Exported '+W+'px PNG';
+};
+// Ray-traced path: POST panel structures to the token-holding proxy
+// (backend/proxy.mjs, deployed as an Amplify function / Lambda). The proxy
+// adds the PyMOL API token server-side; this page never sees it.
+document.getElementById('raytrace').onclick=async()=>{
+  const ready=panels.filter(p=>p.content);
+  if(!ready.length){statusEl.textContent='Load a structure first';return}
+  statusEl.textContent='Submitting '+ready.length+' panels to render queue…';
+  try{
+    const r=await fetch('/api/render-batch',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({jobs:ready.map((p,i)=>({name:String.fromCharCode(65+i)+'-'+p.pdb,content:p.content,format:p.format,width:1200,height:1000,ray:true}))})});
+    if(!r.ok)throw new Error('proxy returned '+r.status+' — deploy backend/proxy.mjs first (see backend/README.md)');
+    const d=await r.json();
+    statusEl.textContent='Queued: '+(d.jobs||d).length+' jobs — poll /api/jobs via proxy';
+  }catch(e){statusEl.textContent=e.message}
+};
+addPanel('1UBQ');addPanel('1CRN');
+</script></body></html>
