@@ -7,7 +7,9 @@ Official rules: https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c
       styles, A/B/C/D labels + captions, journal-size PNG export
 - [x] 3Dmol.js self-hosted (no CDN dependency)
 - [x] Render proxy code (`backend/proxy.mjs`) — token server-side only
-- [x] Local tests: `node tests/run-tests.mjs` (syntax, RCSB, backend health/auth, proxy)
+- [x] Local tests: `node tests/run-tests.mjs` — 36/36 on 2026-12-30 (syntax, RCSB, backend health/auth, proxy, UI regressions)
+- [x] Upload parsing verified 2026-12-30: bundled 3Dmol parses 1CRN PDB and mmCIF, 327 atoms each (file-picker click itself not yet driven in a live browser)
+- [x] Public repo https://github.com/z493309460-cloud/figurepanel and Amplify deployment https://figurepanel.amplify.app (second-round fixes live; third-round fixes local, push approval timed out 2026-12-29)
 - [x] amplify.yml (static, no build), README with architecture + running cost
 - [x] Article draft 500+ words incl. running cost (`article-draft.md`)
 - [x] Video script <3 min with verbal competition mention (`video-script.md`)
@@ -18,9 +20,6 @@ Official rules: https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c
       then `aws agent-toolkit list-installed-skills` — save output/screenshot
       to `docs/agent-toolkit-proof.txt`. (AWS CLI is not installed in the
       agent environment and AWS credentials are the user's.)
-- [ ] Create public GitHub repo under the user's account and push this folder
-      (`gh` is present but not logged in).
-- [ ] Deploy on Amplify free tier from that repo; record the public URL.
 - [ ] Deploy `backend/proxy.mjs` as Lambda/Amplify function with
       PYMOL_API_BASE / PYMOL_API_TOKEN / ALLOWED_ORIGIN set by the user.
 - [ ] Record + upload demo video (public), description starts with
@@ -31,6 +30,6 @@ Official rules: https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c
 
 ## Verify before submitting
 - [ ] Public URL opens logged-out, demo loads four structures, export works
-- [ ] README links (live URL / video) filled in, no placeholder left
+- [x] README live URL + repo link filled in; video link still to add, no other placeholder left (video script URLs filled 2026-12-30)
 - [ ] No token or credential anywhere in repo history
 - [ ] Article word count ≥ 500, running cost stated, category tag set

@@ -18,6 +18,8 @@ main{padding:16px}
 .label{position:absolute;top:8px;left:10px;font-weight:800;font-size:22px;z-index:5;color:#111}
 .caption{padding:6px 10px;font-size:13px;background:#fff;color:#111}
 .caption::placeholder{color:#64748b}
+.upload{color:#334155;font-weight:600;cursor:pointer;border:1px solid #cbd5e1;border-radius:8px;padding:8px 10px;background:#fff}
+button:disabled{opacity:.45;cursor:not-allowed}
 #status{color:#fbbf24;font-size:13px}
 @media(max-width:640px){.panel .view{height:240px}main{padding:10px}#grid{gap:8px}}
 </style></head><body>
@@ -27,7 +29,7 @@ main{padding:16px}
 <select id="preset"><option value="spectrum">Rainbow cartoon</option><option value="chain">Chain colors</option><option value="surface">Surface</option><option value="stick">Stick</option></select>
 <label><input type="checkbox" id="labels" checked> Labels</label>
 <button id="demo">Load demo (1CRN · 1UBQ · 4HHB · 6LU7)</button>
-<button id="add">+ Panel</button>
+<button id="add">+ Panel (2/8)</button>
 <select id="size"><option value="2126">Double column 180mm · 300dpi (2126px)</option><option value="2400">2400px wide · 600dpi class</option><option value="1063">Single column 90mm · 300dpi (1063px)</option><option value="1800">1800px</option><option value="1200">1200px</option></select>
 <button class="primary" id="export">Export PNG</button>
 <button id="raytrace" title="Requires the token-holding proxy in backend/">Ray-traced panels (backend)</button>
@@ -38,7 +40,8 @@ main{padding:16px}
 </main>
 <script>
 const grid=document.getElementById('grid'),statusEl=document.getElementById('status');
-let panels=[];
+let panels=[];const MAX_PANELS=8;
+function panelStatus(){const n=panels.filter(p=>p.content).length;return 'Panels: '+n+'/'+panels.length+' loaded'}
 // Aggregate load summary: parallel loads (demo, initial panels) report one
 // running/final tally instead of each load overwriting the status line, so
 // failures are never hidden behind a later success.
@@ -49,6 +52,7 @@ function loadSummary(final){
   if(loadOk.length)s+=': '+loadOk.join(', ');
   if(loadFail.length)s+=' · Failed: '+loadFail.join(', ');
   if(!final)s+=' … ('+done+'/'+loadTotal+' done)';
+  if(final)s+=' · '+panelStatus();
   statusEl.textContent=s;
 }
 function startLoad(){if(loadPending===0){loadTotal=0;loadOk=[];loadFail=[]}loadPending++;loadTotal++;loadSummary(false)}
@@ -58,7 +62,7 @@ function endLoad(name,err,kept){
   loadSummary(loadPending===0);
 }
 function setLayout(){const c=+document.getElementById('layout').value;grid.style.gridTemplateColumns=`repeat(${c},1fr)`}
-function refitAll(){requestAnimationFrame(()=>panels.forEach(p=>{if(p.pdb){p.viewer.resize();fitWithMargin(p.viewer,p.el)}}))}
+function refitAll(){requestAnimationFrame(()=>requestAnimationFrame(()=>panels.forEach(p=>{if(p.pdb){p.viewer.resize();fitWithMargin(p.viewer,p.el)}})))}
 document.getElementById('layout').onchange=()=>{setLayout();refitAll()};
 let resizeTimer;window.addEventListener('resize',()=>{clearTimeout(resizeTimer);resizeTimer=setTimeout(refitAll,200)});
 function styleFor(v,preset){
@@ -69,7 +73,7 @@ function styleFor(v,preset){
   if(preset==='spectrum')v.setStyle({},{cartoon:{color:'spectrum'}});
   if(preset==='chain')v.setStyle({},{cartoon:{colorscheme:'chain'}});
   if(preset==='stick')v.setStyle({},{stick:{radius:.18}});
-  if(preset==='surface'){v.setStyle({},{cartoon:{color:'spectrum'}});v.addSurface($3Dmol.SurfaceType.VDW,{opacity:.75,colorscheme:'whiteCarbon'});}
+  if(preset==='surface'){v.addSurface($3Dmol.SurfaceType.VDW,{opacity:.75,colorscheme:'whiteCarbon'});}
   v.render();
 }
 // zoomTo() fits the structure tight against the panel edges (and surface /
@@ -104,28 +108,31 @@ async function loadPanel(p,pdb){
   }catch(e){endLoad(pdb||'?',e,p.pdb)}
 }
 function addPanel(pdb){
+  if(panels.length>=MAX_PANELS){statusEl.textContent='Panel limit reached ('+MAX_PANELS+' max) — delete a panel first';return null}
   const i=panels.length,letter=String.fromCharCode(65+i);
   const el=document.createElement('div');el.className='panel';
   el.innerHTML=`<div class="label" style="display:${document.getElementById('labels').checked?'':'none'}">${letter}</div><div class="view"></div>
-  <div class="bar"><input placeholder="PDB ID e.g. 1UBQ" value="${pdb||''}"><button>Load</button><label class="sub">Upload<input type="file" accept=".pdb,.cif,.mmcif" hidden></label><button>✕</button></div>
+  <div class="bar"><input placeholder="PDB ID e.g. 1UBQ" value="${pdb||''}"><button>Load</button><label class="upload">Upload<input type="file" accept=".pdb,.cif,.mmcif" hidden></label><button>✕</button></div>
   <input class="caption" placeholder="Caption" style="width:100%;border:0">`;
   grid.appendChild(el);
   const viewer=$3Dmol.createViewer(el.querySelector('.view'),{backgroundColor:'white'});
   const p={el,viewer,pdb:'',caption:el.querySelector('.caption')};
-  panels.push(p);setLayout();
+  panels.push(p);setLayout();relabel();
   const input=el.querySelector('.bar input');
-  el.querySelectorAll('.bar button')[0].onclick=()=>loadPanel(p,input.value.trim());
-  el.querySelectorAll('.bar button')[1].onclick=()=>{el.remove();panels=panels.filter(x=>x!==p);relabel()};
+  const doLoad=()=>{input.value=input.value.trim().toUpperCase();loadPanel(p,input.value)};
+  el.querySelectorAll('.bar button')[0].onclick=doLoad;
+  input.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();doLoad()}});
+  el.querySelectorAll('.bar button')[1].onclick=()=>{if(p.content&&!confirm('Delete panel '+p.el.querySelector('.label').textContent+' ('+p.pdb+')?'))return;el.remove();panels=panels.filter(x=>x!==p);relabel();statusEl.textContent=panelStatus()};
   el.querySelector('input[type=file]').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     const fmt=/\.(cif|mmcif)$/i.test(f.name)?'cif':'pdb';
     const name=f.name.replace(/\.[^.]+$/,'');startLoad();
-    try{showStructure(p,await f.text(),fmt,name);endLoad(name)}catch(err){endLoad(name,err,p.pdb)}};
+    try{showStructure(p,await f.text(),fmt,name);endLoad(name)}catch(err){endLoad(name,err,p.pdb)}finally{e.target.value=''}};
   if(pdb)loadPanel(p,pdb);
   return p;
 }
-function relabel(){panels.forEach((p,i)=>p.el.querySelector('.label').textContent=String.fromCharCode(65+i))}
-document.getElementById('add').onclick=()=>addPanel('');
-document.getElementById('demo').onclick=async()=>{grid.innerHTML='';panels=[];for(const id of['1CRN','1UBQ','4HHB','6LU7'])addPanel(id)};
+function relabel(){panels.forEach((p,i)=>p.el.querySelector('.label').textContent=String.fromCharCode(65+i));const b=document.getElementById('add');b.textContent='+ Panel ('+panels.length+'/'+MAX_PANELS+')';b.disabled=panels.length>=MAX_PANELS}
+document.getElementById('add').onclick=()=>{if(addPanel(''))statusEl.textContent=panelStatus()+' · new empty panel'};
+document.getElementById('demo').onclick=async()=>{if(panels.some(p=>p.content)&&!confirm('Load demo? This replaces all current panels and captions.'))return;grid.innerHTML='';panels=[];relabel();for(const id of['1CRN','1UBQ','4HHB','6LU7'])addPanel(id)};
 document.getElementById('preset').onchange=()=>panels.forEach(p=>{if(p.pdb){styleFor(p.viewer,document.getElementById('preset').value);fitWithMargin(p.viewer,p.el)}});
 document.getElementById('labels').onchange=e=>document.querySelectorAll('.label').forEach(l=>l.style.display=e.target.checked?'':'none');
 document.getElementById('export').onclick=async()=>{
@@ -142,7 +149,7 @@ document.getElementById('export').onclick=async()=>{
     const boxH=ch-28,s=Math.min(cw/img.width,boxH/img.height),dw=img.width*s,dh=img.height*s;
     ctx.drawImage(img,x+(cw-dw)/2,y+(boxH-dh)/2,dw,dh);
     if(document.getElementById('labels').checked){ctx.fillStyle='#111';ctx.font='bold 36px sans-serif';ctx.fillText(String.fromCharCode(65+i),x+14,y+42)}
-    ctx.fillStyle='#111';ctx.font='22px sans-serif';ctx.fillText(p.caption.value||p.pdb,x+14,y+ch-8);
+    ctx.fillStyle='#111';ctx.font='22px sans-serif';let cap=p.caption.value||p.pdb;while(cap.length>1&&ctx.measureText(cap).width>cw-28)cap=cap.slice(0,-2);if(cap!==(p.caption.value||p.pdb))cap+='…';ctx.fillText(cap,x+14,y+ch-8);
   }
   const a=document.createElement('a');a.download='figurepanel.png';a.href=c.toDataURL('image/png');a.click();
   statusEl.textContent='Exported '+W+'px PNG';

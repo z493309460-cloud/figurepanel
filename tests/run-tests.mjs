@@ -73,8 +73,15 @@ ok('export warns and stops on empty panels', html.includes("Warning: panel") && 
 ok('failed load says previous structure kept', html.includes("'; previous structure '+kept+' kept'") && html.includes('endLoad(pdb||\'?\',e,p.pdb)'));
 ok('invalid upload validated before clearing old structure', html.indexOf('no atoms found in file') < html.indexOf('p.viewer.clear()'));
 ok('caption input is dark on white', /\.caption\{[^}]*background:#fff;color:#111/.test(html));
-ok('export caption sets dark fill before text', /ctx\.fillStyle='#111';ctx\.font='22px sans-serif';ctx\.fillText\(p\.caption/.test(html));
+ok('export caption sets dark fill before text', html.includes("ctx.fillStyle='#111';ctx.font='22px sans-serif'") && html.includes('ctx.fillText(cap,'));
 ok('loads aggregate into one summary', html.includes('loadSummary') && html.includes("' · Failed: '") && !html.includes("statusEl.textContent='Loaded '+name"));
 
+ok('panel limit 8 with count label', html.includes('MAX_PANELS=8') && html.includes("'+ Panel ('+panels.length+'/'+MAX_PANELS+')'"));
+ok('surface preset hides cartoon', !html.includes("preset==='surface'){v.setStyle"));
+ok('layout refit waits two frames', html.includes('requestAnimationFrame(()=>requestAnimationFrame('));
+ok('status shows global panel count', html.includes("Panels: '+n+'/'+panels.length+' loaded"));
+ok('demo confirms before replacing panels', html.includes('Load demo? This replaces all current panels'));
+ok('Enter key loads PDB ID and normalizes case', html.includes("e.key==='Enter'") && html.includes('input.value.trim().toUpperCase()'));
+ok('export caption truncated to panel width', html.includes('ctx.measureText(cap).width>cw-28'));
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

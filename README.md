@@ -6,6 +6,10 @@ export a single journal-size PNG — instead of rendering panels one by one in
 desktop PyMOL and assembling them by hand in PowerPoint.
 
 Built for the AWS Amplify Your Ideas hackathon (category: workplace-efficiency).
+
+- **Live app:** https://figurepanel.amplify.app
+- **Repository:** https://github.com/z493309460-cloud/figurepanel
+- **Demo video:** to be added before submission
 This is a new, previously unpublished application and workflow.
 
 ## What it does
@@ -23,7 +27,9 @@ This is a new, previously unpublished application and workflow.
 - **Final ray-traced rendering:** PyMOL render backend on a small EC2 instance
   (batch queue, sequential worker, OOM/timeout skip, token auth), reached only
   through `backend/proxy.mjs` — a Lambda/Amplify function that holds the API
-  token server-side. The token never ships in the web page.
+  token server-side. The token never ships in the web page. (Proxy code and
+  tests are in this repo; the function itself is not deployed yet, and the
+  Ray-traced button reports that honestly instead of pretending to queue.)
 
 ## Tests
 `node tests/run-tests.mjs` — page syntax, RCSB demo availability, render

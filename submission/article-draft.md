@@ -28,27 +28,33 @@ are generated automatically and stay editable. Export composites the panels on
 a canvas at the exact pixel width a journal asks for, preserving aspect ratio
 instead of stretching. A demo button loads four classic structures (1CRN,
 1UBQ, 4HHB, 6LU7) so a first-time visitor sees a finished 2×2 figure in
-seconds. For final quality, panels can be sent to a PyMOL ray-tracing backend
-through a small proxy function: the browser posts the batch, a sequential
-worker renders each panel, and any job that runs out of memory or times out is
-marked failed and skipped so one bad structure never blocks the rest.
+seconds. For final quality, panels are designed to be sent to a PyMOL ray-tracing
+backend through a small proxy function: the browser posts the batch, a
+sequential worker renders each panel, and any job that runs out of memory or
+times out is marked failed and skipped so one bad structure never blocks the
+rest. The proxy code and its tests are in the repository; until the function
+is deployed, the Ray-traced button says so honestly instead of pretending to
+queue.
 
 ## How Amplify and the Agent Toolkit fit in
 
-I installed the AWS Amplify skill from the AWS Agent Toolkit with the official
-command, `aws agent-toolkit add-skill --skill-name aws-amplify`, and used it
-while scaffolding and deploying the app on the Amplify free tier. The frontend
+The app is deployed on the Amplify free tier from its GitHub repository, so
+every push to the main branch republishes the site automatically.
+<!-- TODO before publishing: install the AWS Amplify skill from the AWS Agent
+     Toolkit (`aws agent-toolkit add-skill --skill-name aws-amplify`), save the
+     proof, and only then restore a sentence here saying so. Do not publish a
+     claim that it was installed before that proof exists. --> The frontend
 is deliberately boring — static HTML with a self-hosted 3Dmol.js engine, no
 build step — because the interesting work happens in the visitor's browser
 (WebGL preview) and in the render queue. Amplify gives that static frontend a
 public URL, HTTPS and a deploy pipeline from the GitHub repository for free,
 which is exactly the shape this app needs. One design decision mattered more
 than any framework choice: the render API is protected by a bearer token, and
-a token must never ship inside a public web page. So the page calls a
+a token must never ship inside a public web page. So the page is built to call a
 same-origin `/api/render-batch` proxy (a Lambda/Amplify function) that adds the
 token server-side, caps batches at eight panels and five megabytes per
-structure, and only forwards an allowlist of paths. The token exists only in
-the function's environment variables.
+structure, and only forwards an allowlist of paths. The token will exist only
+in the function's environment variables.
 
 ## The aha moment
 
@@ -70,7 +76,7 @@ RCSB PDB for free, and preview rendering burns the visitor's own GPU, not mine.
 The only paid component is the optional ray-tracing backend: a t4g.small EC2
 instance at about $0.0212 per hour, roughly $15 a month if left running
 around the clock, and far less if started only for rendering sessions; during
-development it was covered by AWS promotional credits. The proxy function runs
+development it was covered by AWS promotional credits. The proxy function is designed to run
 within Lambda's free tier at this scale. Total steady-state cost: effectively
 $0 for preview-only use, and about the price of two coffees a month for
 ray-traced final figures.
@@ -86,5 +92,6 @@ works even if RCSB is unreachable. But the core workflow — many structures,
 one style, one labelled composite, journal size, one click — is live today,
 and it already turns an evening of panel-wrangling into about a minute.
 
-<!-- Word count target: 500+. Verify before publishing; fill in the live
-     Amplify URL, GitHub repo link and video link in the submission form. -->
+<!-- Live app: https://figurepanel.amplify.app
+     Repository: https://github.com/z493309460-cloud/figurepanel
+     Video link: fill in after recording. Word count must stay >= 500. -->

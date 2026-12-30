@@ -6,7 +6,7 @@ YouTube / Vimeo / Facebook Video / Youku. No prices in narration.
 
 ## Description (first line)
 #AWSAmplifyCompetition — FigurePanel: multi-panel protein figures in the browser, built on AWS Amplify. #workplace-efficiency
-Live app: <AMPLIFY_URL> · Code: <GITHUB_URL>
+Live app: https://figurepanel.amplify.app · Code: https://github.com/z493309460-cloud/figurepanel
 
 ## Script
 - 0:00–0:12 — Screen: empty FigurePanel. Narration: "This is FigurePanel,
@@ -28,8 +28,11 @@ Live app: <AMPLIFY_URL> · Code: <GITHUB_URL>
   aspect ratio preserved."
 - 1:50–2:10 — Show architecture slide (Amplify frontend → proxy → PyMOL
   render queue). "The frontend runs on the AWS Amplify free tier. For final
-  quality, panels go through a token-holding proxy to a PyMOL ray-tracing
-  queue; the API token never reaches the browser."
+  quality, panels are designed to go through a token-holding proxy to a
+  PyMOL ray-tracing queue, so the API token never reaches the browser."
+  <!-- TODO: after the proxy function is deployed and verified, this can go
+       back to present tense ("panels go through..."). Until then keep the
+       "designed to" wording so the video does not claim a live path. -->
 - 2:10–2:25 — Back to finished figure. "FigurePanel: many structures, one
   style, one labelled figure — in about a minute. Thanks for watching."
 
