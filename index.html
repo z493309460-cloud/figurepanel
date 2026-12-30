@@ -29,7 +29,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <select id="preset"><option value="spectrum">Rainbow cartoon</option><option value="chain">Chain colors</option><option value="surface">Surface</option><option value="stick">Stick</option></select>
 <label><input type="checkbox" id="labels" checked> Labels</label>
 <button id="demo">Load demo (1CRN · 1UBQ · 4HHB · 6LU7)</button>
-<button id="add">+ Panel (2/8)</button>
+<button id="add">+ Panel (4/8)</button>
 <select id="size"><option value="2126">Double column 180mm · 300dpi (2126px)</option><option value="2400">2400px wide · 600dpi class</option><option value="1063">Single column 90mm · 300dpi (1063px)</option><option value="1800">1800px</option><option value="1200">1200px</option></select>
 <button class="primary" id="export">Export PNG</button>
 <button id="raytrace" title="Requires the token-holding proxy in backend/">Ray-traced panels (backend)</button>
@@ -41,24 +41,30 @@ button:disabled{opacity:.45;cursor:not-allowed}
 <script>
 const grid=document.getElementById('grid'),statusEl=document.getElementById('status');
 let panels=[];const MAX_PANELS=8;
+const DEMO_IDS=['1CRN','1UBQ','4HHB','6LU7'];
 function panelStatus(){const n=panels.filter(p=>p.content).length;return 'Panels: '+n+'/'+panels.length+' loaded'}
 // Aggregate load summary: parallel loads (demo, initial panels) report one
 // running/final tally instead of each load overwriting the status line, so
 // failures are never hidden behind a later success.
-let loadPending=0,loadTotal=0,loadOk=[],loadFail=[];
+let loadPending=0,loadTotal=0,loadOk=[],loadFail=[],loadSeq=0,loadGen=0;
 function loadSummary(final){
   const done=loadOk.length+loadFail.length;
+  // Report in panel/request order, not network completion order, so the
+  // status line always reads A, B, C, D even if a small structure lands first.
+  const bySeq=a=>a.slice().sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
   let s=(final?'Loaded ':'Loading ')+loadOk.length+'/'+loadTotal;
-  if(loadOk.length)s+=': '+loadOk.join(', ');
-  if(loadFail.length)s+=' · Failed: '+loadFail.join(', ');
+  if(loadOk.length)s+=': '+bySeq(loadOk).join(', ');
+  if(loadFail.length)s+=' · Failed: '+bySeq(loadFail).join(', ');
   if(!final)s+=' … ('+done+'/'+loadTotal+' done)';
   if(final)s+=' · '+panelStatus();
   statusEl.textContent=s;
 }
-function startLoad(){if(loadPending===0){loadTotal=0;loadOk=[];loadFail=[]}loadPending++;loadTotal++;loadSummary(false)}
-function endLoad(name,err,kept){
+function startLoad(){if(loadPending===0){loadTotal=0;loadOk=[];loadFail=[];loadSeq=0}loadPending++;loadTotal++;loadSummary(false);return{gen:loadGen,seq:loadSeq++}}
+function endLoad(name,err,kept,ticket){
+  if(ticket&&ticket.gen!==loadGen)return; // panel set was replaced (demo) mid-load
   loadPending--;
-  if(err)loadFail.push(name+' ('+err.message+(kept?'; previous structure '+kept+' kept':'')+')');else loadOk.push(name);
+  const seq=ticket?ticket.seq:loadSeq++;
+  if(err)loadFail.push([seq,name+' ('+err.message+(kept?'; previous structure '+kept+' kept':'')+')']);else loadOk.push([seq,name]);
   loadSummary(loadPending===0);
 }
 function setLayout(){const c=+document.getElementById('layout').value;grid.style.gridTemplateColumns=`repeat(${c},1fr)`}
@@ -98,14 +104,16 @@ function showStructure(p,txt,fmt,name){
 }
 async function loadPanel(p,pdb){
   pdb=(pdb||'').trim().toUpperCase();
-  startLoad();
+  const ticket=startLoad();
   try{
     if(!/^[A-Z0-9]{4}$/.test(pdb))throw new Error('Enter a 4-character PDB ID');
     const r=await fetch('https://files.rcsb.org/download/'+pdb+'.pdb');
     if(!r.ok)throw new Error(pdb+' not found on RCSB');
-    showStructure(p,await r.text(),'pdb',pdb);
-    endLoad(pdb);
-  }catch(e){endLoad(pdb||'?',e,p.pdb)}
+    const txt=await r.text();
+    if(!panels.includes(p)){endLoad(pdb,null,'',ticket);return}
+    showStructure(p,txt,'pdb',pdb);
+    endLoad(pdb,null,'',ticket);
+  }catch(e){endLoad(pdb||'?',e,p.pdb,ticket)}
 }
 function addPanel(pdb){
   if(panels.length>=MAX_PANELS){statusEl.textContent='Panel limit reached ('+MAX_PANELS+' max) — delete a panel first';return null}
@@ -125,14 +133,14 @@ function addPanel(pdb){
   el.querySelectorAll('.bar button')[1].onclick=()=>{if(p.content&&!confirm('Delete panel '+p.el.querySelector('.label').textContent+' ('+p.pdb+')?'))return;el.remove();panels=panels.filter(x=>x!==p);relabel();statusEl.textContent=panelStatus()};
   el.querySelector('input[type=file]').onchange=async e=>{const f=e.target.files[0];if(!f)return;
     const fmt=/\.(cif|mmcif)$/i.test(f.name)?'cif':'pdb';
-    const name=f.name.replace(/\.[^.]+$/,'');startLoad();
-    try{showStructure(p,await f.text(),fmt,name);endLoad(name)}catch(err){endLoad(name,err,p.pdb)}finally{e.target.value=''}};
+    const name=f.name.replace(/\.[^.]+$/,'');const ticket=startLoad();
+    try{showStructure(p,await f.text(),fmt,name);endLoad(name,null,'',ticket)}catch(err){endLoad(name,err,p.pdb,ticket)}finally{e.target.value=''}};
   if(pdb)loadPanel(p,pdb);
   return p;
 }
 function relabel(){panels.forEach((p,i)=>p.el.querySelector('.label').textContent=String.fromCharCode(65+i));const b=document.getElementById('add');b.textContent='+ Panel ('+panels.length+'/'+MAX_PANELS+')';b.disabled=panels.length>=MAX_PANELS}
 document.getElementById('add').onclick=()=>{if(addPanel(''))statusEl.textContent=panelStatus()+' · new empty panel'};
-document.getElementById('demo').onclick=async()=>{if(panels.some(p=>p.content)&&!confirm('Load demo? This replaces all current panels and captions.'))return;grid.innerHTML='';panels=[];relabel();for(const id of['1CRN','1UBQ','4HHB','6LU7'])addPanel(id)};
+document.getElementById('demo').onclick=async()=>{if(panels.some(p=>p.content)&&!confirm('Load demo? This replaces all current panels and captions.'))return;loadGen++;loadPending=0;grid.innerHTML='';panels=[];relabel();for(const id of DEMO_IDS)addPanel(id)};
 document.getElementById('preset').onchange=()=>panels.forEach(p=>{if(p.pdb){styleFor(p.viewer,document.getElementById('preset').value);fitWithMargin(p.viewer,p.el)}});
 document.getElementById('labels').onchange=e=>document.querySelectorAll('.label').forEach(l=>l.style.display=e.target.checked?'':'none');
 document.getElementById('export').onclick=async()=>{
@@ -170,5 +178,6 @@ document.getElementById('raytrace').onclick=async()=>{
     statusEl.textContent='Queued: '+(d.jobs||d).length+' jobs — poll /api/jobs via proxy';
   }catch(e){statusEl.textContent=e.message}
 };
-addPanel('1UBQ');addPanel('1CRN');
+// Open on the full demo set, in demo order: A=1CRN B=1UBQ C=4HHB D=6LU7.
+for(const id of DEMO_IDS)addPanel(id);
 </script></body></html>

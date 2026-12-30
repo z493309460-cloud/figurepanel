@@ -70,7 +70,11 @@ ok('fit applied on load, preset and layout/resize', (html.match(/fitWithMargin\(
 ok('narrow panels get extra margin and shorter view', html.includes('@media(max-width:640px){.panel .view{height:240px}') && html.includes('view.clientWidth/view.clientHeight'));
 ok('style switch removes previous surface', /function styleFor\(v,preset\)\{[\s\S]*?removeAllSurfaces\(\)/.test(html));
 ok('export warns and stops on empty panels', html.includes("Warning: panel") && html.includes('empty — load a structure or delete the panel before exporting'));
-ok('failed load says previous structure kept', html.includes("'; previous structure '+kept+' kept'") && html.includes('endLoad(pdb||\'?\',e,p.pdb)'));
+ok('failed load says previous structure kept', html.includes("'; previous structure '+kept+' kept'") && html.includes('endLoad(pdb||\'?\',e,p.pdb,ticket)'));
+ok('page opens on full demo set in order', html.includes("const DEMO_IDS=['1CRN','1UBQ','4HHB','6LU7']") && html.includes('for(const id of DEMO_IDS)addPanel(id);') && !html.includes("addPanel('1UBQ');addPanel('1CRN')"));
+ok('demo button uses same demo set and order', html.includes('for(const id of DEMO_IDS)addPanel(id)}'));
+ok('load summary reports request order, not completion order', html.includes('sort((x,y)=>x[0]-y[0])') && html.includes('seq:loadSeq++'));
+ok('stale loads from replaced panels are ignored', html.includes('ticket.gen!==loadGen') && html.includes('if(!panels.includes(p))'));
 ok('invalid upload validated before clearing old structure', html.indexOf('no atoms found in file') < html.indexOf('p.viewer.clear()'));
 ok('caption input is dark on white', /\.caption\{[^}]*background:#fff;color:#111/.test(html));
 ok('export caption sets dark fill before text', html.includes("ctx.fillStyle='#111';ctx.font='22px sans-serif'") && html.includes('ctx.fillText(cap,'));
