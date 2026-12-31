@@ -163,19 +163,33 @@ document.getElementById('export').onclick=async()=>{
   statusEl.textContent='Exported '+W+'px PNG';
 };
 // Ray-traced path: POST panel structures to the token-holding proxy
-// (backend/proxy.mjs, deployed as an Amplify function / Lambda). The proxy
-// adds the PyMOL API token server-side; this page never sees it.
+// (backend/proxy.mjs, deployed as AWS Lambda figurepanel-render-proxy).
+// The proxy adds the PyMOL API token server-side; this page never sees it.
+// Amplify Gen3 has no same-origin rewrite to an external URL, so the page
+// calls the Lambda function URL directly; the proxy handles CORS.
+const PROXY_BASE='https://nl7qwrve4jaxyed55wurajp2f40tbjyy.lambda-url.ap-southeast-2.on.aws';
 document.getElementById('raytrace').onclick=async()=>{
   const ready=panels.filter(p=>p.content);
   const empty=panels.map((p,i)=>p.content?'':String.fromCharCode(65+i)).filter(Boolean);
   if(!ready.length||empty.length){statusEl.textContent='Warning: panel'+(empty.length>1?'s':'')+' '+empty.join(', ')+' '+(empty.length>1?'are':'is')+' empty — load a structure or delete the panel first';return}
   statusEl.textContent='Submitting '+ready.length+' panels to render queue…';
   try{
-    const r=await fetch('/api/render-batch',{method:'POST',headers:{'Content-Type':'application/json'},
+    const r=await fetch(PROXY_BASE+'/api/render-batch',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({jobs:ready.map((p,i)=>({name:String.fromCharCode(65+i)+'-'+p.pdb,content:p.content,format:p.format,width:1200,height:1000,ray:true}))})});
-    if(!r.ok)throw new Error('proxy returned '+r.status+' — deploy backend/proxy.mjs first (see backend/README.md)');
+    if(!r.ok)throw new Error('render proxy returned '+r.status);
     const d=await r.json();
-    statusEl.textContent='Queued: '+(d.jobs||d).length+' jobs — poll /api/jobs via proxy';
+    const jobs=(d.ids||[]).map((id,i)=>({id,name:ready[i]?String.fromCharCode(65+i)+'-'+ready[i].pdb:id}));
+    statusEl.textContent='Queued: '+jobs.length+' ray-traced jobs — rendering…';
+    for(let t=0;t<60;t++){await new Promise(s=>setTimeout(s,5000));
+      const jr=await fetch(PROXY_BASE+'/api/jobs');const all=await jr.json();
+      const mine=jobs.map(j=>all.find(a=>a.id===j.id)||j);
+      const done=mine.filter(j=>j.status==='done'||j.status==='failed');
+      statusEl.textContent='Ray-traced: '+done.length+'/'+jobs.length+' finished';
+      if(done.length===jobs.length){
+        statusEl.innerHTML='Ray-traced done: '+mine.map(j=>j.status==='done'
+          ?'<a href="'+PROXY_BASE+'/api/results/'+j.id+'.png" target="_blank" rel="noopener">'+j.name+'.png</a>'
+          :j.name+' failed').join(' · ');break}
+    }
   }catch(e){statusEl.textContent=e.message}
 };
 // Open on the full demo set, in demo order: A=1CRN B=1UBQ C=4HHB D=6LU7.

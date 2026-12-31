@@ -27,9 +27,10 @@ This is a new, previously unpublished application and workflow.
 - **Final ray-traced rendering:** PyMOL render backend on a small EC2 instance
   (batch queue, sequential worker, OOM/timeout skip, token auth), reached only
   through `backend/proxy.mjs` — a Lambda/Amplify function that holds the API
-  token server-side. The token never ships in the web page. (Proxy code and
-  tests are in this repo; the function itself is not deployed yet, and the
-  Ray-traced button reports that honestly instead of pretending to queue.)
+  token server-side. The token never ships in the web page. Deployed
+  2026-12-31 as Lambda `figurepanel-render-proxy` (ap-southeast-2); the page
+  calls its function URL directly (Amplify Gen3 has no same-origin rewrite
+  to an external URL) and polls for ray-traced PNG results.
 
 ## Tests
 `node tests/run-tests.mjs` — page syntax, RCSB demo availability, render

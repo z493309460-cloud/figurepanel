@@ -19,8 +19,9 @@ Official rules: https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c
       installed 2026-12-31 (aws-amplify v3, Codex/universal), proof log at
       `docs/agent-toolkit-proof.txt`; hosting config checked against the
       skill, no change needed for the static site.
-- [ ] Deploy `backend/proxy.mjs` as Lambda/Amplify function with
-      PYMOL_API_BASE / PYMOL_API_TOKEN / ALLOWED_ORIGIN set by the user.
+- [x] Deploy `backend/proxy.mjs` as Lambda `figurepanel-render-proxy`
+      (2026-12-31, ap-southeast-2, env vars set, real 1CRN ray-traced job
+      verified end to end; frontend calls the function URL directly).
 - [ ] Record + upload demo video (public), description starts with
       #AWSAmplifyCompetition.
 - [ ] Publish article on AWS Builder Center, tag #workplace-efficiency.

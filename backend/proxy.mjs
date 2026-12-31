@@ -36,8 +36,13 @@ async function forward(path, init = {}) {
     ...init,
     headers: { Authorization: `Bearer ${TOKEN}`, ...(init.headers || {}) },
   });
+  const type = r.headers.get('content-type') || 'application/json';
+  if (type.startsWith('image/')) {
+    const buf = Buffer.from(await r.arrayBuffer());
+    return { ...reply(r.status, buf.toString('base64'), { 'Content-Type': type }), isBase64Encoded: true };
+  }
   const text = await r.text();
-  return reply(r.status, text, { 'Content-Type': r.headers.get('content-type') || 'application/json' });
+  return reply(r.status, text, { 'Content-Type': type });
 }
 
 export async function handler(event) {

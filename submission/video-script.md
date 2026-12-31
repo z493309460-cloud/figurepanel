@@ -28,11 +28,8 @@ Live app: https://figurepanel.amplify.app · Code: https://github.com/z493309460
   aspect ratio preserved."
 - 1:50–2:10 — Show architecture slide (Amplify frontend → proxy → PyMOL
   render queue). "The frontend runs on the AWS Amplify free tier. For final
-  quality, panels are designed to go through a token-holding proxy to a
+  quality, panels go through a token-holding Lambda proxy to a
   PyMOL ray-tracing queue, so the API token never reaches the browser."
-  <!-- TODO: after the proxy function is deployed and verified, this can go
-       back to present tense ("panels go through..."). Until then keep the
-       "designed to" wording so the video does not claim a live path. -->
 - 2:10–2:25 — Back to finished figure. "FigurePanel: many structures, one
   style, one labelled figure — in about a minute. Thanks for watching."
 

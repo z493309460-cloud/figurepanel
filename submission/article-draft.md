@@ -28,13 +28,13 @@ are generated automatically and stay editable. Export composites the panels on
 a canvas at the exact pixel width a journal asks for, preserving aspect ratio
 instead of stretching. A demo button loads four classic structures (1CRN,
 1UBQ, 4HHB, 6LU7) so a first-time visitor sees a finished 2×2 figure in
-seconds. For final quality, panels are designed to be sent to a PyMOL ray-tracing
+seconds. For final quality, panels are sent to a PyMOL ray-tracing
 backend through a small proxy function: the browser posts the batch, a
 sequential worker renders each panel, and any job that runs out of memory or
 times out is marked failed and skipped so one bad structure never blocks the
-rest. The proxy code and its tests are in the repository; until the function
-is deployed, the Ray-traced button says so honestly instead of pretending to
-queue.
+rest. The proxy is deployed as an AWS Lambda function; a real 1CRN ray-traced
+job was submitted through it end to end and finished in under a second of
+render time.
 
 ## How Amplify and the Agent Toolkit fit in
 
@@ -54,10 +54,10 @@ build step — because the interesting work happens in the visitor's browser
 public URL, HTTPS and a deploy pipeline from the GitHub repository for free,
 which is exactly the shape this app needs. One design decision mattered more
 than any framework choice: the render API is protected by a bearer token, and
-a token must never ship inside a public web page. So the page is built to call a
-same-origin `/api/render-batch` proxy (a Lambda/Amplify function) that adds the
+a token must never ship inside a public web page. So the page calls the
+Lambda proxy's `/api/render-batch` endpoint, which adds the
 token server-side, caps batches at eight panels and five megabytes per
-structure, and only forwards an allowlist of paths. The token will exist only
+structure, and only forwards an allowlist of paths. The token exists only
 in the function's environment variables.
 
 ## The aha moment
@@ -80,7 +80,7 @@ RCSB PDB for free, and preview rendering burns the visitor's own GPU, not mine.
 The only paid component is the optional ray-tracing backend: a t4g.small EC2
 instance at about $0.0212 per hour, roughly $15 a month if left running
 around the clock, and far less if started only for rendering sessions; during
-development it was covered by AWS promotional credits. The proxy function is designed to run
+development it was covered by AWS promotional credits. The proxy function runs
 within Lambda's free tier at this scale. Total steady-state cost: effectively
 $0 for preview-only use, and about the price of two coffees a month for
 ray-traced final figures.
