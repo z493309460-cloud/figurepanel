@@ -69,8 +69,8 @@ underneath an opaque div. That taught me the real lesson of this build:
 researchers do not distrust tools because the science is wrong, they distrust
 them because the feedback lies. So FigurePanel treats honest status as a
 feature: every load, style change, queue submission and export reports what
-actually happened, and failures say why. A tool that admits "proxy not
-deployed yet" earns more trust than one that silently does nothing.
+actually happened, and failures say why. A tool that admits a failure
+earns more trust than one that silently does nothing.
 
 ## What it costs to run
 
