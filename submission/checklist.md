@@ -15,11 +15,10 @@ Official rules: https://builder.aws.com/build/hackathons/f6996585-e410-3e91-911c
 - [x] Video script <3 min with verbal competition mention (`video-script.md`)
 
 ## Needs user login / authorization (stop here, do not fake)
-- [ ] Install AWS Agent Toolkit Amplify skill and capture proof:
-      `aws agent-toolkit add-skill --skill-name aws-amplify`
-      then `aws agent-toolkit list-installed-skills` — save output/screenshot
-      to `docs/agent-toolkit-proof.txt`. (AWS CLI is not installed in the
-      agent environment and AWS credentials are the user's.)
+- [x] Install AWS Agent Toolkit Amplify skill and capture proof:
+      installed 2026-12-31 (aws-amplify v3, Codex/universal), proof log at
+      `docs/agent-toolkit-proof.txt`; hosting config checked against the
+      skill, no change needed for the static site.
 - [ ] Deploy `backend/proxy.mjs` as Lambda/Amplify function with
       PYMOL_API_BASE / PYMOL_API_TOKEN / ALLOWED_ORIGIN set by the user.
 - [ ] Record + upload demo video (public), description starts with

@@ -1,0 +1,16 @@
+Date: 2026-12-31T08:29:33+08:00
+aws-cli/2.44.11 Python/3.14.11 Linux/7.0.0-58-generic exe/x86_64.ubuntu.24
+Command: aws agent-toolkit add-skill --skill-name aws-amplify --agent codex
+Installed aws-amplify (v3) to Codex — ~/.agents/skills/.
+
+Command: aws agent-toolkit list-installed-skills
+{
+    "skills": [
+        {
+            "agent": "Universal (Codex, Devin, Gemini CLI, OpenCode, Windsurf)",
+            "name": "aws-amplify",
+            "path": "/home/hatch/.agents/skills/aws-amplify/SKILL.md"
+        }
+    ]
+}
+

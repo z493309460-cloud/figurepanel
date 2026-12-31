@@ -40,10 +40,14 @@ queue.
 
 The app is deployed on the Amplify free tier from its GitHub repository, so
 every push to the main branch republishes the site automatically.
-<!-- TODO before publishing: install the AWS Amplify skill from the AWS Agent
-     Toolkit (`aws agent-toolkit add-skill --skill-name aws-amplify`), save the
-     proof, and only then restore a sentence here saying so. Do not publish a
-     claim that it was installed before that proof exists. --> The frontend
+The AWS Amplify skill from the AWS Agent Toolkit was installed on
+2026-12-31 with `aws agent-toolkit add-skill --skill-name aws-amplify`;
+the install log is committed at `docs/agent-toolkit-proof.txt`. The skill
+was installed after the first working version and then used to check the
+Amplify hosting configuration against the skill's guidance: this project is
+a static site on Amplify Hosting (`amplify.yml`, no build step, artifacts
+from the repository root), which matches the skill's static-site hosting
+path, so no configuration change was needed. The frontend
 is deliberately boring — static HTML with a self-hosted 3Dmol.js engine, no
 build step — because the interesting work happens in the visitor's browser
 (WebGL preview) and in the render queue. Amplify gives that static frontend a
